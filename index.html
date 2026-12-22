@@ -4,8 +4,8 @@
 <meta name="claude:search" content="현장 엔지니어가 오늘 담당 작업을 확인하고 작업별 투입인원을 눌러 보고하는 휴대폰 화면. D-1 계획 인원과 비교하고 보고자와 수정 이력이 남는다. 중문 번체와 영문 병기. 出工人數 回報, manpower report form.">
 <script>
 // ▼ 설치할 때 이 두 줄만 바꾸세요
-const LIFF_ID = '2000000000-xxxxxxxx';
-const API_URL = 'https://script.google.com/macros/s/.../exec';
+const LIFF_ID = '';
+const API_URL = '';
 // ▲
 </script>
 <style>
@@ -31,7 +31,7 @@ button small{display:block;font-size:13px;color:inherit;opacity:.8;font-weight:4
 input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-size:16px}
 .bar{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}.bar button{display:block;width:100%;max-width:488px;margin:auto}
 .main{background:var(--y);border-color:var(--y);color:#141413;font-weight:700;font-size:18px;min-height:56px}.main:disabled{opacity:.55}
-.hd{align-items:flex-start}.hd button{flex:none;min-width:84px}.old{text-decoration:line-through}.tag{background:var(--y);color:#141413;border-radius:6px;padding:2px 8px;font-size:14px;font-weight:700}.links{flex-wrap:wrap;justify-content:flex-start;gap:0 18px}.err{color:var(--bad);font-weight:700}.link{border:0;padding:0;text-decoration:underline;font-size:14px;min-height:44px;text-align:left;background:none}
+.hd{align-items:flex-start}.hd button{flex:none;min-width:84px}.old{text-decoration:line-through}.tag{background:var(--y);color:#141413;border-radius:6px;padding:2px 8px;font-size:14px;font-weight:700}.adm{background:#141413;color:#fff;margin:0 -16px;padding:10px 16px;display:grid;gap:8px}.adm button{background:transparent;color:#fff;border-color:#777;min-height:44px}.adm [aria-pressed=true]{background:var(--y)!important;color:#141413;border-color:var(--y)}.links{flex-wrap:wrap;justify-content:flex-start;gap:0 18px}.err{color:var(--bad);font-weight:700}.link{border:0;padding:0;text-decoration:underline;font-size:14px;min-height:44px;text-align:left;background:none}
 .done{background:var(--y);color:#141413;border-radius:14px;padding:18px;margin:16px 0}.done small{color:#141413}
 </style></head><body><main id="app"><p style="padding:40px 0">載入中 Loading…</p></main>
 <script>
@@ -44,11 +44,12 @@ const range=a=>{const o=[];ALL.forEach((f,i)=>{if(!a.includes(f))return;const l=
 const unrange=s=>String(s||'').split(', ').filter(Boolean).flatMap(x=>{const[a,b]=x.split('–').map(f=>ALL.indexOf(f));return a<0?[]:ALL.slice(a,(b??a)+1)});
 const nice=d=>{const[y,m,k]=d.split('-').map(Number),w=new Date(y,m-1,k).getDay();return `${m}/${k} (${'日一二三四五六'[w]}) ${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][w]}`};
 const shift=(d,n)=>{const[y,m,k]=d.split('-').map(Number),t=new Date(y,m-1,k+n);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
-let S=null,view='list',busy=false,msg='',add=null;
-const ERR={TOKEN:'登入已過期，請關閉後重新開啟。<br>Session expired. Close and open again.',LOCKED:'已超過修改期限，請聯絡管理員。<br>Editing is closed. Contact the admin.'};
+let S=null,view='list',busy=false,msg='',add=null,apic='',test=true; // apic, test: 관리자 전용
+const isTest=()=>S.admin&&(test||S.date>S.today);
+const ERR={TOKEN:'登入已過期，請關閉後重新開啟。<br>Session expired. Close and open again.',DATE:'此日期尚不能回報。<br>This date cannot be reported yet.',LOCKED:'已超過修改期限，請聯絡管理員。<br>Editing is closed. Contact the admin.'};
 async function api(action,x={}){
- if(window.DEMO)return window.DEMO(action,x);
- const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token:liff.getIDToken(),...x})});return r.json()}
+ if(window.DEMO)return window.DEMO(action,{...x,pic:apic});
+ const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token:liff.getIDToken(),...(apic?{pic:apic}:{}),...x})});return r.json()}
 async function run(f){if(busy)return;busy=true;msg='';draw();try{await f()}catch(e){msg='連線失敗，請再試一次。<br>Connection failed. Try again.'}busy=false;draw()}
 function take(r){if(!r.ok){if(r.err==='NOT_REGISTERED'){S={guest:true,asked:r.asked}}else msg=ERR[r.err]||'發生錯誤，請再試一次。<br>Something went wrong. Try again.';return false}
  S=r;S.sent=r.items.some(i=>i.rec);S.items.forEach(i=>{const c=i.rec||i.last||{};i.n=i.rec?i.rec.n:null;i.tw=i.rec?.tw||0;i.th=i.rec?.th||0;i.pl=i.loc;i.pj=i.job;if(i.rec){i.loc=i.rec.loc||i.loc;i.job=i.rec.job||i.job}i.stage=c.stage||'';i.fl=i.need.floor?unrange(c.floor):[];if(i.need.floor&&!i.fl.length)i.fl=inLoc(i.loc).filter(f=>floors(i).includes(f));i.note=i.rec?.note||''});return true}
@@ -79,7 +80,7 @@ function detail(i,k){return i.n&&i.need.stage?`<div class="sub" data-k="${k}"><b
 function task(i,k){return `<section class="task" id="t${k}"><div class="row hd" data-k="${k}"><div><h2>${i.no?'NO.'+esc(i.no)+' ':''}${esc(zhCo(i.co))}${i.key.includes('#')?' <small>分項</small>':''} ${changed(i)?'<span class="tag">已變更 Changed</span>':''}</h2>${i.edit?'':`<b>${esc(place(i))}</b><br>${esc(i.job)}`}${changed(i)?`<br><small class="old">${esc(i.pl===i.loc?'':i.pl+' ')}${esc(i.pj===i.job?'':i.pj)}</small>`:''}<br><small>${esc(i.co)}${i.grade?' · 風險 Risk '+esc(i.grade):''}${i.night?' · 夜 Night '+esc(i.night.replace(/^夜 Night$/,'')):''}</small></div>${i.edit?'':b('chg','','變更<small>Change</small>')}</div>${i.edit?editor(i,k):''}
  ${floorBox(i,k)}${numbers(i,k)}${detail(i,k)}
  <div class="row links" data-k="${k}">${i.memo||i.note?`<input id="m${k}" data-m="${k}" maxlength="100" placeholder="備註 Note" value="${esc(i.note)}">`:b('memo','','＋ 備註 Note',undefined,'link')}${i.extra?b('del','','刪除 Delete',undefined,'link'):i.key.includes('#')?'':b('split','','＋ 分項 Split',undefined,'link')}</div></section>`}
-function head(){return `<div class="top row">${b('day',-1,'‹',undefined,'nav')}<div style="text-align:center"><h1>${nice(S.date)}</h1><small>${S.date===S.today?'今日作業 Today':'補報 Late report'} · 回報人 By <b>${esc(S.me.pic)}</b></small></div>${S.date===S.today?'<span class="nav"></span>':b('day',1,'›',undefined,'nav')}</div>`}
+function head(){return `${S.admin?`<div class="adm"><div class="chips">${S.pics.map(p=>b('pic',p,esc(p),p===S.me.pic)).join('')}</div>${S.date>S.today?'<span style="font-size:14px">관리자 · 내일 이후 작업은 테스트만 가능합니다 (저장 안 함)</span>':`<div class="chips">${b('test',1,'테스트 (저장 안 함)',test)}${b('test',0,'실제 저장',!test)}</div>`}</div>`:''}<div class="top row">${b('day',-1,'‹',undefined,'nav')}<div style="text-align:center"><h1>${nice(S.date)}</h1><small>${S.date===S.today?'今日作業 Today':S.date>S.today?'預定作業 Upcoming':'補報 Late report'} · 回報人 By <b>${esc(S.me.pic)}</b></small></div>${S.date>=(S.admin?shift(S.today,1):S.today)?'<span class="nav"></span>':b('day',1,'›',undefined,'nav')}</div>`}
 // ── 계획과 달라진 위치·내용 변경 ──
 const EF=[...R(23),'R1F','R2F','PRF'],FX=/(PRF|R\dF|\d+\s*F)(\s*(?:~|->|–|-)\s*(PRF|R\dF|\d+\s*F))?/gi,ST=['H1','H3H4','H8','H9'],SX=/H3\s*[,&\/]?\s*H?4|H0?[189](?!\d)|H3|H4/i;
 const inLoc=l=>[...l.matchAll(FX)].flatMap(m=>{const f=x=>EF.indexOf(x.replace(/\s/g,'').toUpperCase()),a=f(m[1]),z=m[3]?f(m[3]):a;return a<0||z<0?[]:EF.slice(Math.min(a,z),Math.max(a,z)+1)});
@@ -96,12 +97,12 @@ function draw(){let h='',f=document.activeElement?.id;
  if(!S)h=busy?'<p style="padding:40px 0">載入中 Loading…</p>':err()+b('retry','','重試 Retry');
  else if(S.guest)h=`<div class="top"><h1>尚未登錄 Not registered</h1></div><p style="padding:18px 0">只有已登錄的負責工程師可以回報。<br><small>Only registered engineers can report.</small></p>${err()}${S.asked?'<p><b>已送出申請，等待管理員核准。</b><br><small>Request sent. Waiting for approval.</small></p>':b('ask','','申請登錄 Request access',undefined,'main')}`;
  else if(add)h=`<div class="top row"><h1>其他作業 Other work</h1>${b('cancel','','✕',undefined,'nav')}</div><div class="task" style="border:0"><b>廠商 Contractor</b><div class="chips">${S.cos.map(c=>b('co',c,esc(c),add.co===c)).join('')}</div><input id="a1" data-f="co" placeholder="其他廠商 Other contractor" maxlength="40" value="${S.cos.includes(add.co)?'':esc(add.co)}"><b>位置 Location</b><input id="a2" data-f="loc" maxlength="60" placeholder="HT-10F" value="${esc(add.loc)}"><b>作業內容 Work</b><input id="a3" data-f="job" maxlength="100" value="${esc(add.job)}"><div class="chips">${b('ngt',0,'日班 Day',!add.night)}${b('ngt',1,'夜班 Night',add.night)}</div>${err()}</div><div class="bar">${b('addok','','確定 OK',undefined,'main')}</div>`;
- else if(view==='done')h=head()+`<div class="done"><div class="row"><h2>已回報 Reported</h2><h1>${total()} 人</h1></div><small>計畫 Plan ${S.items.reduce((a,i)=>a+i.plan,0)}</small></div><div class="row"><b>LINE 回報內容 Message</b>${b('copy','','複製 Copy',undefined,'link')}</div>${reports().map(t=>`<div class="say">${esc(t)}</div>`).join('')}
+ else if(view==='done')h=head()+`<div class="done"><div class="row"><h2>${S.tested?'테스트 결과 (저장 안 됨)':'已回報 Reported'}</h2><h1>${total()} 人</h1></div><small>計畫 Plan ${S.items.reduce((a,i)=>a+i.plan,0)}</small></div><div class="row"><b>LINE 回報內容 Message</b>${b('copy','','複製 Copy',undefined,'link')}</div>${reports().map(t=>`<div class="say">${esc(t)}</div>`).join('')}
   ${S.hist.length?`<div style="padding:18px 0"><b>紀錄 History</b>${S.hist.map(x=>`<p style="padding-top:10px"><small>${esc(x.at)} · <b>${esc(x.by)}</b> · ${esc(x.kind)}</small><br>${esc(x.job)}<br>${esc((x.a?x.a+' → ':'')+x.b).replace(/명/g,' 人')}</p>`).join('')}</div>`:''}${err()}<div style="padding:8px 0 70px">${S.locked?'<small>已超過修改期限 Editing closed</small>':b('edit','','更正 Correct')}</div><div class="bar">${b('share','','分享到 LINE 群組 Share to group',undefined,'main')}</div>`;
  else{const n=S.items.filter(miss).length;h=head()+(S.items.length?'<p style="padding-top:14px"><small>請點選實際人數 Tap actual workers: 台 Taiwanese, 泰 Thai</small></p>':'<p style="padding:24px 0">沒有您的作業計畫。<br><small>No planned work for you on this day.</small></p>')+S.items.map(task).join('')+`<p style="padding:16px 0">${S.locked?'':b('add','','＋ 其他作業 Other work')}</p>${err()}<div class="bar">${b('send','',busy?'處理中…':S.locked?'已超過修改期限 Editing closed':n?`還有 ${n} 項未填 ${n} left`:`送出 Submit · ${total()} 人`,undefined,'main')}</div>`}
  app.innerHTML=h;if(busy||(S&&S.locked&&view==='list'))app.querySelectorAll('.main').forEach(x=>x.disabled=true);if(f)document.getElementById(f)?.focus({preventScroll:true})}
 app.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||busy)return;const a=t.dataset.a,v=t.dataset.v,k=t.closest('[data-k]')?.dataset.k,i=k!==undefined?S.items[k]:null;msg='';
- if(a==='retry')return load();if(a==='day'){scrollTo(0,0);return load(shift(S.date,+v))}
+ if(a==='retry')return load();if(a==='pic'){apic=v;scrollTo(0,0);return load(S.date)}if(a==='test'){test=v==='1';if(S.tested)return load(S.date)}if(a==='day'){scrollTo(0,0);return load(shift(S.date,+v))}
  if(a==='ask')return run(async()=>{const r=await api('request');r.ok?S.asked=true:take(r)});
  if(a==='tw'||a==='th'){i[a]=i[a]===+v?0:+v;i.ask='';i.n=i.tw+i.th||null}if(a==='none'){i.n=i.n===0?null:0;i.tw=i.th=0;i.ask=''}
  if(a==='chg')i.edit=true;if(a==='chgok'){if(!hasLoc(i.loc)||!i.job.trim()){msg='請填寫位置與作業內容。<br>Fill in location and work.'}else i.edit=false}
@@ -121,13 +122,14 @@ app.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||busy)
  if(a==='add'){add={co:S.cos[0]||'',loc:'',job:'',night:false};scrollTo(0,0)}if(a==='cancel')add=null;if(a==='co')add.co=v;if(a==='ngt')add.night=v==='1';
  if(a==='addok'){if(!add.co.trim()||!add.loc.trim()||!add.job.trim())msg='請填寫廠商、位置、作業內容。<br>Fill in contractor, location and work.';else{const hr=/扶手|欄杆|handrail/i.test(add.job)&&!/直營|SFJV/i.test(add.co);S.items.push({...add,key:'X'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),day:'',night:add.night?'夜 Night':'',plan:0,grade:'',extra:true,need:{stage:hr,floor:hr||!/\d+\s*F|PRF/i.test(add.loc)},n:null,stage:'',fl:[],note:'',no:'',area:'HT',tw:0,th:0});add=null;draw();document.getElementById('t'+(S.items.length-1)).scrollIntoView({block:'center'});return}}
  if(a==='send'){const m=S.items.findIndex(miss);if(m>=0){document.getElementById('t'+m).scrollIntoView({block:'start',behavior:'smooth'});return}if(!S.items.length)return;
+  if(isTest()){S.tested=true;view='done';scrollTo(0,0);return draw()}
   return run(async()=>{const items=S.items.map(i=>({key:i.key,tw:i.tw,th:i.th,stage:i.n?i.stage:'',floor:i.n&&i.need.floor?range(i.fl):'',note:i.note,co:i.co,loc:i.loc,job:i.job,night:!!i.night}));if(!take(await api('save',{date:S.date,items})))return;view='done';scrollTo(0,0);
-   if(!window.DEMO&&liff.isInClient())try{await liff.sendMessages([{type:'text',text:`${S.date===S.today?'【出工回報】':'【補報】'}${nice(S.date)}\n${S.me.pic} 共 ${total()} 人 Total\n`+S.items.map(i=>`- ${zhCo(i.co)} ${place(i,zhLoc)} : ${i.n}`).join('\n')}])}catch(e){}})}
+   if(!window.DEMO&&liff.isInClient())try{await liff.sendMessages([{type:'text',text:`${S.date===S.today?'【出工回報】':'【補報】'}${nice(S.date)}\n${S.me.by||S.me.pic} 共 ${total()} 人 Total\n`+S.items.map(i=>`- ${zhCo(i.co)} ${place(i,zhLoc)} : ${i.n}`).join('\n')}])}catch(e){}})}
  draw()});
 app.addEventListener('input',e=>{const d=e.target.dataset;if(d.m!==undefined)S.items[d.m].note=e.target.value;if(d.f)add[d.f]=e.target.value;if(d.e){const i=S.items[d.i];i[d.e]=e.target.value;if(i.extra){const hr=/扶手|欄杆|handrail/i.test(i.job)&&!/直營|SFJV/i.test(i.co);i.need={stage:hr,floor:hr||!/\d+\s*F|PRF|all area|全區/i.test(i.loc)};if(!hr)i.stage=''}}if(d.q!==undefined){const i=S.items[d.q],n=parseInt(e.target.value,10);i[i.ask]=n>=0&&n<=500?n:0;i.n=i.tw+i.th||null}});
 app.addEventListener('change',e=>{if(e.target.dataset.q!==undefined)setTimeout(draw)});
 window.reload=()=>{S=null;add=null;view='list';load()};
-if(window.DEMO||!LIFF_ID){if(window.DEMO)load();else app.innerHTML='<p style="padding:40px 0">LIFF_ID 를 입력하세요.</p>'}
+if(window.DEMO||!LIFF_ID){if(window.DEMO)load();else app.innerHTML='<p style="padding:40px 0"><b>설치용 파일입니다.</b><br>파일 위쪽의 LIFF_ID와 API_URL을 채운 뒤 LINE에서 열어야 동작합니다.<br>미리 눌러보려면 시안 파일을 여세요.</p>'}
 else{const s=document.createElement('script');s.src='https://static.line-scdn.net/liff/edge/2/sdk.js';s.onerror=()=>{msg='連線失敗 Connection failed';draw()};
  s.onload=()=>liff.init({liffId:LIFF_ID}).then(()=>{if(!liff.isLoggedIn())return liff.login();load()}).catch(e=>{msg='LIFF: '+esc(e.message);draw()});document.head.append(s)}
 }
